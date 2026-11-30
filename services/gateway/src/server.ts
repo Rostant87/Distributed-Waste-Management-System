@@ -1,9 +1,17 @@
-import { Pool } from 'pg';
-import { env } from './config/env.js';
 import { buildApp } from './app.js';
-import { PostgresRefreshTokenStore } from './repositories/token.repository.js';
-import { AuthService, type UserIdentity, type UserLookup } from './services/auth.service.js';
+import { config } from './config/env.js';
+import { databasePool } from './config/database.js';
 import { getKeyMaterial } from './config/keys.js';
+import { PostgresCitizenRepository } from './modules/auth/repositories/postgres-citizen.repository.js';
+import { RegistrationService } from './modules/auth/services/registration.service.js';
+import { Argon2PasswordHasher } from './modules/auth/utils/password-hasher.js';
+import { PostgresRefreshTokenStore } from './repositories/token.repository.js';
+import {
+  AuthService,
+  type UserIdentity,
+  type UserLookup,
+} from './services/auth.service.js';
+import type { Pool } from 'pg';
 
 class PostgresUserLookup implements UserLookup {
   constructor(private readonly pool: Pool) {}
@@ -31,17 +39,54 @@ class PostgresUserLookup implements UserLookup {
 async function start(): Promise<void> {
   await getKeyMaterial();
 
-  const pool = new Pool({ connectionString: env.DATABASE_URL });
-  const userLookup = new PostgresUserLookup(pool);
-  const tokenStore = new PostgresRefreshTokenStore(pool);
+  const citizenRepository = new PostgresCitizenRepository(databasePool);
+  const passwordHasher = new Argon2PasswordHasher();
+  const registrationService = new RegistrationService(
+    citizenRepository,
+    passwordHasher,
+  );
+
+  const userLookup = new PostgresUserLookup(databasePool);
+  const tokenStore = new PostgresRefreshTokenStore(databasePool);
   const authService = new AuthService(userLookup, tokenStore);
 
-  const app = await buildApp({ authService });
+  const app = await buildApp({ authService, registrationService });
 
-  await app.listen({ port: env.PORT, host: '0.0.0.0' });
+  let isShuttingDown = false;
+
+  async function shutdown(signal: NodeJS.Signals): Promise<void> {
+    if (isShuttingDown) return;
+
+    isShuttingDown = true;
+    app.log.info(`Received ${signal}. Shutting down gracefully...`);
+
+    try {
+      await app.close();
+      await databasePool.end();
+      app.log.info('Gateway shut down successfully.');
+    } catch (error) {
+      app.log.error(error, 'Error during gateway shutdown.');
+      process.exitCode = 1;
+    }
+  }
+
+  process.once('SIGINT', () => void shutdown('SIGINT'));
+  process.once('SIGTERM', () => void shutdown('SIGTERM'));
+
+  try {
+    await app.listen({
+      host: config.HOST,
+      port: config.PORT,
+    });
+  } catch (error) {
+    app.log.error(error, 'Failed to start gateway.');
+    await app.close();
+    await databasePool.end();
+    process.exitCode = 1;
+  }
 }
 
-start().catch((err) => {
-  console.error('Failed to start DWMS Gateway:', err);
-  process.exit(1);
+void start().catch((error: unknown) => {
+  console.error('Gateway initialization failed:', error);
+  process.exitCode = 1;
 });

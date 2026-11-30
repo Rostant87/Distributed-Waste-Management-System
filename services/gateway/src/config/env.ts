@@ -6,10 +6,12 @@ dotenv.config();
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().default(8000),
+  HOST: z.string().default('0.0.0.0'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   DATABASE_URL: z
     .string()
     .default('postgresql://postgres:postgres@localhost:5432/dwms'),
+  AUTH_DATABASE_URL: z.string().optional(),
   JWT_ALGORITHM: z.literal('RS256').default('RS256'),
   JWT_PRIVATE_KEY_PATH: z.string().default('keys/private.pem'),
   JWT_PUBLIC_KEY_PATH: z.string().default('keys/public.pem'),
@@ -21,3 +23,9 @@ const envSchema = z.object({
 });
 
 export const env = envSchema.parse(process.env);
+
+export const config = Object.freeze({
+  NODE_ENV: env.NODE_ENV,
+  HOST: env.HOST,
+  PORT: env.PORT,
+});

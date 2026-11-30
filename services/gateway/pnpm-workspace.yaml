@@ -1,2 +1,7 @@
 allowBuilds:
-  esbuild: set this to true or false
+  argon2: true
+  esbuild: true
+minimumReleaseAgeExclude:
+- glob@14.0.7
+overrides:
+  'node-pg-migrate>glob': 14.0.7
