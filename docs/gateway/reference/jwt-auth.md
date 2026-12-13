@@ -34,8 +34,8 @@ sequenceDiagram
 
 | Claim | Type | Value / Format | Purpose |
 | :--- | :--- | :--- | :--- |
-| `iss` | `string` | `dwms-gateway` | Identifies the Gateway as the sole token issuer. |
-| `aud` | `string` | `dwms-services` | Restricts token acceptance to internal DWMS services. |
+| `iss` | `string` | `dwms-auth-service` | Identifies the Gateway as the sole token issuer. |
+| `aud` | `string` | `dwms-microservices` | Restricts token acceptance to internal DWMS services. |
 | `sub` | `string` | UUID v4 | Unique citizen or agent user identifier. |
 | `role` | `string` | `citizen` \| `agent` \| `admin` | Role-based access control claim enforced at route level. |
 | `jti` | `string` | UUID v4 | Unique token identifier for replay protection and audit logs. |

@@ -96,7 +96,7 @@ paths:
                         kty: {type: string, example: RSA}
                         alg: {type: string, example: RS256}
                         use: {type: string, example: sig}
-                        kid: {type: string, example: dwms-gateway-key-1}
+                        kid: {type: string, example: dwms-auth-key-1}
                         n: {type: string}
                         e: {type: string, example: AQAB}
 components:
