@@ -1,53 +1,55 @@
-# Contributing to the docs
+# Documentation contribution policy
 
-## Where to write
+This project uses Markdown, MkDocs, and Read the Docs (RTD). Documentation is part of the deliverable: when a change affects user-visible behavior, APIs, configuration, operations, architecture, or testing, update the relevant documentation in the same pull request as the change.
 
-Every service or group has **one folder** under `docs/`, with one sub-folder per role, so nobody edits the same file:
+## Where documentation lives
 
-```text
-docs/analytics/
-├── index.md          landing page of the folder (required)
-├── reference/        IMP: technical reference, one file per feature (e.g. export.md)
-└── guides/           DOC: tutorials, how-tos and ADR summaries, one file per feature
-```
+Only content under `docs/` is published. Add or update pages in the existing area that best fits the subject:
 
-| Role | Writes in | What |
-|---|---|---|
-| **IMP** | `docs/<service>/reference/<feature>.md` | Technical page of the implementation: purpose, architecture, API, data model, configuration, errors, how to run and test, known gaps. Written with the code and **in the same PR as the code**. Start from `docs/templates/imp-technical-doc.md`. |
-| **DOC** | `docs/<service>/guides/<feature>-guide.md` | Tutorial or guide for a reader who uses the feature. Decision records go in `docs/architecture/adr/`. |
-| **TEST** | `docs/<service>/reference/` (a short "testing" section in the same file) or a `testing/` sub-folder | How to run the tests and what they cover, if needed. |
+| Content | Location |
+|---|---|
+| Service or feature reference | `docs/<service>/reference/` |
+| User and developer guides | `docs/<service>/guides/` |
+| OpenAPI specifications | `docs/api/` |
+| Architecture decision records | `docs/architecture/adr/` |
+| Operational procedures | `docs/runbooks/` |
 
-Rules for everyone:
+For a new service or documentation area, create a focused folder with an `index.md` landing page. Keep page and asset names descriptive and use lowercase kebab-case. Navigation is generated from the `docs/` folder tree; do not add a `nav` section to `mkdocs.yml` just to register a page. Files in `docs/templates/` are excluded from the published site and are for contributors to copy as a starting point.
 
-- Write **only in your own folder** and your own files. Do not edit another group's files.
-- Write Markdown (`.md`). Only files under `docs/` are published.
-- Do **not** edit `mkdocs.yml`. The navigation is built from the folder tree: a new folder or file appears in the menu by itself. Prefix file names with numbers (`01-intro.md`) to control the order.
-- Existing places stay as they are: OpenAPI files in `docs/api/`, decision records in `docs/architecture/adr/`, runbooks in `docs/runbooks/`.
-- Use relative links (`[ADR](../../architecture/adr/0003-x.md)`). A link to a missing file fails the build.
+## Content and quality standards
 
-## Showing an OpenAPI file
+- Write for the page's intended reader. State prerequisites and expected outcomes for procedures; document behavior and limitations rather than promises.
+- Keep instructions consistent with the current code and configuration. Verify commands, API examples, configuration keys, and version requirements against the project.
+- Use clear headings in a logical hierarchy, concise paragraphs, descriptive link text, and relative links for pages and assets within this repository.
+- Add meaningful alternative text for informative images. Use fenced, language-labelled code blocks for examples; use Mermaid fenced blocks for diagrams where useful.
+- Do not include credentials, tokens, private personal information, or real sensitive operational data. Use clearly fictional example values.
+- Keep changes focused. Coordinate with the relevant maintainers when changing shared or service-owned pages; do not leave affected documentation stale when implementation changes.
 
-Put the file in `docs/api/` and add this line to a page (the path is relative to the page; from `docs/<service>/reference/x.md` it is two levels up):
+For implementation references, start from `docs/templates/imp-technical-doc.md` and cover the feature's purpose, design, interfaces, data, configuration, errors, how to run and test it, and known limitations as applicable.
 
-```
+### OpenAPI specifications
+
+Store specifications under `docs/api/` and embed them in a page with the Swagger UI tag. Paths in the tag are relative to the page:
+
+```html
 <swagger-ui src="../../api/my-service.yaml"/>
 ```
 
-If your file refers to another file with `$ref: './other.yaml'`, both files must be in the same folder.
+Keep files referenced with `$ref` together unless the reference is intentionally configured otherwise.
 
-## Code blocks and diagrams
+## Validate changes locally
 
-Code blocks are highlighted, and Mermaid diagrams work in a fenced block that starts with three backticks and the word `mermaid`. The diagram script is loaded from `unpkg.com`, so a reader needs access to it to see the drawing.
-
-## Preview on your machine
+Install the documentation dependencies and build with the same strict check used by CI:
 
 ```bash
-pip install -r docs/requirements.txt
-mkdocs serve
+python -m pip install -r docs/requirements.txt
+mkdocs build --strict
 ```
 
-Open <http://127.0.0.1:8000>. Run `mkdocs build --strict` before you push: it is the same check CI runs.
+To preview edits while writing, run `mkdocs serve` and open <http://127.0.0.1:8000>. Resolve all build warnings, missing pages, broken links, and configuration errors before requesting review.
 
-## What CI checks
+## CI and Read the Docs publishing
 
-The workflow `.github/workflows/docs.yml` runs on every pull request that changes `docs/`, `mkdocs.yml` or `.readthedocs.yaml`. It builds the site with `--strict`, so a broken link, a page that is not found, or an invalid config fails the check. After a merge, Read the Docs rebuilds and publishes the site.
+The `docs` GitHub Actions workflow runs for pull requests and pushes to `main` that change `docs/**`, `mkdocs.yml`, `.readthedocs.yaml`, or the workflow itself. It installs the pinned documentation dependencies, runs `mkdocs build --strict`, and uploads the built site as an artifact. It can also be started manually with `workflow_dispatch`.
+
+Keep documentation changes under `docs/` so they match the workflow's path filter. The pull request check must pass before merge. After a merge to `main`, Read the Docs rebuilds and publishes the configured site; check the RTD build result if a documentation change does not appear online. Changes to files outside the workflow's path filter do not, by themselves, run the docs check.
